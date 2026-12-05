@@ -1,4 +1,4 @@
-name: Update File, Build & Deploy
+name: Build & Deploy
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
   pages: write
   id-token: write
 
@@ -16,58 +16,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Update progressControllers.ts and find project root
-        id: find_paths
-        run: |
-          TARGET=$(find . -name "progressControllers.ts" | head -n 1)
-          if [ -z "$TARGET" ]; then
-            echo "Файл progressControllers.ts не найден!"
-            exit 1
-          fi
-          echo "Обновляю файл: $TARGET"
-          cat << 'EOF' > "$TARGET"
-          import { miscUiState } from '../globalState'
-          import { options } from '../optionsStorage'
-          import { progressNotificationsProxy } from '../react/NotificationProvider'
-
-          const loadingChunksProgress = () => {
-            if (!appViewer) return
-            let gameStopped = false
-
-            const checkStartProgress = () => {
-              if (!bot.entity || !options.displayLoadingMessages) return
-              // Оставили пустым, так как уведомления не нужны
-            }
-
-            const startInventoryTexturesProgress = () => {
-              if (!miscUiState.gameLoaded) return
-              // Оставили пустым
-            }
-
-            customEvents.on('gameLoaded', () => {
-              checkStartProgress()
-              bot._client.on('login', () => { checkStartProgress() })
-              bot._client.on('respawn', () => { checkStartProgress() })
-              bot.on('end', () => {
-                gameStopped = true
-                progressNotificationsProxy.loaders = []
-              })
-            })
-
-            appViewer.resourcesManager.on('assetsInventoryStarted', () => {
-              startInventoryTexturesProgress()
-            })
-            appViewer.resourcesManager.on('assetsInventoryReady', () => {
-              // Ничего не делаем
-            })
-          }
-
-          setTimeout(() => { loadingChunksProgress() })
-          EOF
-
-          PKG_DIR=$(dirname "$(find . -maxdepth 3 -name "package.json" | head -n 1)")
-          echo "project_dir=$PKG_DIR" >> $GITHUB_OUTPUT
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -80,11 +28,9 @@ jobs:
           version: 9
 
       - name: Install dependencies
-        working-directory: ${{ steps.find_paths.outputs.project_dir }}
         run: pnpm install
 
       - name: Build project
-        working-directory: ${{ steps.find_paths.outputs.project_dir }}
         run: pnpm build
         env:
           PUBLIC_URL: /Webm/
@@ -92,7 +38,7 @@ jobs:
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: ${{ steps.find_paths.outputs.project_dir }}/dist
+          path: ./dist
 
       - name: Deploy to GitHub Pages
         id: deployment
