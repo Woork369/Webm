@@ -21,6 +21,14 @@ jobs:
         run: |
           unzip -o project.zip
           rm -f project.zip
+          if [ ! -f package.json ]; then
+            SUBDIR=$(find . -maxdepth 2 -name "package.json" -printf "%h\n" | head -n 1)
+            if [ -n "$SUBDIR" ]; then
+              shopt -s dotglob
+              mv "$SUBDIR"/* .
+              rmdir "$SUBDIR" || true
+            fi
+          fi
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -37,6 +45,11 @@ jobs:
 
       - name: Build project
         run: pnpm build
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
