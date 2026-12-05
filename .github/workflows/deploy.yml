@@ -1,4 +1,4 @@
-name: Unpack, Build and Deploy Webm crafting
+name: Update File, Build & Deploy
 
 on:
   push:
@@ -6,58 +6,82 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
 jobs:
-  build:
+  build-and-deploy:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Unpack project.zip
+      - name: Update progressControllers.ts
         run: |
-          unzip -o project.zip
-          rm -f project.zip
-          if [ ! -f package.json ]; then
-            SUBDIR=$(find . -maxdepth 2 -name "package.json" -printf "%h\n" | head -n 1)
-            if [ -n "$SUBDIR" ]; then
-              cp -rn "$SUBDIR"/. .
-              rm -rf "$SUBDIR"
-            fi
-          fi
+          cat << 'EOF' > src/mineflayer/progressControllers.ts
+          import { miscUiState } from '../globalState'
+          import { options } from '../optionsStorage'
+          import { progressNotificationsProxy } from '../react/NotificationProvider'
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+          const loadingChunksProgress = () => {
+            if (!appViewer) return
+            let gameStopped = false
+
+            const checkStartProgress = () => {
+              if (!bot.entity || !options.displayLoadingMessages) return
+              // Оставили пустым, так как уведомления не нужны
+            }
+
+            const startInventoryTexturesProgress = () => {
+              if (!miscUiState.gameLoaded) return
+              // Оставили пустым
+            }
+
+            customEvents.on('gameLoaded', () => {
+              checkStartProgress()
+              bot._client.on('login', () => { checkStartProgress() })
+              bot._client.on('respawn', () => { checkStartProgress() })
+              bot.on('end', () => {
+                gameStopped = true
+                progressNotificationsProxy.loaders = []
+              })
+            })
+
+            appViewer.resourcesManager.on('assetsInventoryStarted', () => {
+              startInventoryTexturesProgress()
+            })
+            appViewer.resourcesManager.on('assetsInventoryReady', () => {
+              // Ничего не делаем
+            })
+          }
+
+          setTimeout(() => { loadingChunksProgress() })
+          EOF
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
+        run: pnpm install
 
       - name: Build project
         run: pnpm build
+        env:
+          PUBLIC_URL: /Webm/
 
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload artifact
+      - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: './dist'
+          path: ./dist
 
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    needs: build
-    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
