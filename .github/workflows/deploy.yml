@@ -24,9 +24,8 @@ jobs:
           if [ ! -f package.json ]; then
             SUBDIR=$(find . -maxdepth 2 -name "package.json" -printf "%h\n" | head -n 1)
             if [ -n "$SUBDIR" ]; then
-              shopt -s dotglob
-              mv "$SUBDIR"/* .
-              rmdir "$SUBDIR" || true
+              cp -rn "$SUBDIR"/. .
+              rm -rf "$SUBDIR"
             fi
           fi
 
